@@ -33,6 +33,7 @@
  */
 package fr.paris.lutece.plugins.kibana.web;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
@@ -47,6 +48,7 @@ import java.util.Map;
 import org.junit.jupiter.api.Test;
 
 import fr.paris.lutece.portal.service.template.HtmlAttributesMethod;
+import fr.paris.lutece.util.html.Paginator;
 import freemarker.cache.FileTemplateLoader;
 import freemarker.cache.MultiTemplateLoader;
 import freemarker.cache.TemplateLoader;
@@ -67,6 +69,7 @@ public class KibanaDashboardRenderTest
     private static final String COMMONS = "commons_bs5_tabler.html";
     private static final String TEMPLATE_DASHBOARD = "admin/plugins/kibana/kibana_dashboard.html";
     private static final String TEMPLATE_DASHBOARD_LIST = "admin/plugins/kibana/kibana_dashboard_list.html";
+    private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
     private static final String TITLE = "Stats <b>\"x\"</b>";
     private static final String TITLE_ESCAPED = "Stats &lt;b&gt;&quot;x&quot;&lt;/b&gt;";
 
@@ -171,5 +174,27 @@ public class KibanaDashboardRenderTest
 
         assertTrue( strHtml.contains( TITLE_ESCAPED ), strHtml );
         assertTrue( strHtml.contains( "tab=a%26b\"" ), strHtml );
+    }
+
+    /**
+     * The dashboard management page has one level-1 heading, its title.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testManageDashboardsHasPageHeading( ) throws Exception
+    {
+        Map<String, Object> model = new HashMap<>( );
+        List<Map<String, Object>> listDashboards = List.of( Map.of( "id", 3, "title", TITLE, "idKibanaDashboard", "forms_12" ) );
+        model.put( "dashboard_list", listDashboards );
+        // as the @Pager of ManageKibanaDashboardJspBean fills the model
+        model.put( "paginator", new Paginator<>( listDashboards, 10, "jsp/admin/plugins/kibana/ManageDashboards.jsp", Paginator.PARAMETER_PAGE_INDEX, "1" ) );
+        model.put( "nb_items_per_page", "10" );
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, model );
+
+        assertEquals( 1, strHtml.split( "<h1[ >]", -1 ).length - 1, strHtml );
+        assertTrue( strHtml.matches( "(?s).*<h1[^>]*>\\s*#i18n\\{kibana\\.manage_dashboards\\.title\\}\\s*</h1>.*" ), strHtml );
+        assertTrue( strHtml.contains( TITLE_ESCAPED ), strHtml );
     }
 }
