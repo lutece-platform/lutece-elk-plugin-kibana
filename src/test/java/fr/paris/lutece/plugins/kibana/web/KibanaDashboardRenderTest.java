@@ -80,6 +80,7 @@ public class KibanaDashboardRenderTest
     private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
     private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
     private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
+    private static final Pattern ELEMENT_ID = Pattern.compile( "\\sid=\"([^\"]*)\"" );
     private static final String TITLE = "Stats <b>\"x\"</b>";
     private static final String TITLE_ESCAPED = "Stats &lt;b&gt;&quot;x&quot;&lt;/b&gt;";
 
@@ -257,5 +258,37 @@ public class KibanaDashboardRenderTest
 
         assertTrue( strHtml.contains( "#i18n{kibana.manage_dashboards.title}" ), strHtml );
         assertEquals( List.of( ), missingKeys( strHtml ) );
+    }
+
+    /**
+     * The dashboard management page writes each element id once, whatever the number of dashboards.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testManageDashboardsIdsAreUnique( ) throws Exception
+    {
+        Map<String, Object> model = new HashMap<>( );
+        List<Map<String, Object>> listDashboards = List.of( Map.of( "id", 3, "title", TITLE, "idKibanaDashboard", "forms_12" ),
+                Map.of( "id", 1234, "title", "Other", "idKibanaDashboard", "forms_13" ) );
+        model.put( "dashboard_list", listDashboards );
+        model.put( "paginator", new Paginator<>( listDashboards, 10, "jsp/admin/plugins/kibana/ManageDashboards.jsp", Paginator.PARAMETER_PAGE_INDEX, "1" ) );
+        model.put( "nb_items_per_page", "10" );
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, model );
+
+        List<String> listIds = new ArrayList<>( );
+        List<String> listDuplicates = new ArrayList<>( );
+        Matcher matcher = ELEMENT_ID.matcher( strHtml );
+        while ( matcher.find( ) )
+        {
+            if ( listIds.contains( matcher.group( 1 ) ) )
+            {
+                listDuplicates.add( matcher.group( 1 ) );
+            }
+            listIds.add( matcher.group( 1 ) );
+        }
+        assertEquals( List.of( ), listDuplicates, strHtml );
+        assertTrue( listIds.contains( "id_3" ) && listIds.contains( "id_1234" ), strHtml );
     }
 }
