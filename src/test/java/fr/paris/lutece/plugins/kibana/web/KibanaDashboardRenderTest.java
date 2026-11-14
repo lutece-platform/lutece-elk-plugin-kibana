@@ -40,10 +40,18 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 import java.io.File;
 import java.io.IOException;
+import java.io.Reader;
 import java.io.StringWriter;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Properties;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
@@ -70,6 +78,8 @@ public class KibanaDashboardRenderTest
     private static final String TEMPLATE_DASHBOARD = "admin/plugins/kibana/kibana_dashboard.html";
     private static final String TEMPLATE_DASHBOARD_LIST = "admin/plugins/kibana/kibana_dashboard_list.html";
     private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
+    private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
+    private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
     private static final String TITLE = "Stats <b>\"x\"</b>";
     private static final String TITLE_ESCAPED = "Stats &lt;b&gt;&quot;x&quot;&lt;/b&gt;";
 
@@ -196,5 +206,56 @@ public class KibanaDashboardRenderTest
         assertEquals( 1, strHtml.split( "<h1[ >]", -1 ).length - 1, strHtml );
         assertTrue( strHtml.matches( "(?s).*<h1[^>]*>\\s*#i18n\\{kibana\\.manage_dashboards\\.title\\}\\s*</h1>.*" ), strHtml );
         assertTrue( strHtml.contains( TITLE_ESCAPED ), strHtml );
+    }
+
+    /**
+     * Lists the kibana message keys written by a rendered page that are missing in the English or the French messages.
+     *
+     * @param strHtml
+     *            the rendered page
+     * @return the missing keys
+     * @throws IOException
+     *             if a messages file cannot be read
+     */
+    private static List<String> missingKeys( String strHtml ) throws IOException
+    {
+        List<String> listMissing = new ArrayList<>( );
+        for ( String strLocale : new String [ ] {
+                "", "_fr"
+        } )
+        {
+            Properties messages = new Properties( );
+            try ( Reader reader = Files.newBufferedReader( Path.of( String.format( MESSAGES, strLocale ) ), StandardCharsets.ISO_8859_1 ) )
+            {
+                messages.load( reader );
+            }
+            Matcher matcher = KIBANA_I18N_KEY.matcher( strHtml );
+            while ( matcher.find( ) )
+            {
+                if ( !messages.containsKey( matcher.group( 1 ) ) )
+                {
+                    listMissing.add( "kibana_messages" + strLocale + " : " + matcher.group( 1 ) );
+                }
+            }
+        }
+
+        return listMissing;
+    }
+
+    /**
+     * The dashboard list only writes message keys that exist in English and in French.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardListKeysExist( ) throws Exception
+    {
+        Map<String, Object> model = new HashMap<>( );
+        model.put( "dashboards_list", List.of( Map.of( "title", TITLE, "idKibanaDashboard", "forms_12" ) ) );
+        String strHtml = render( TEMPLATE_DASHBOARD_LIST, model );
+
+        assertTrue( strHtml.contains( "#i18n{kibana.manage_dashboards.title}" ), strHtml );
+        assertEquals( List.of( ), missingKeys( strHtml ) );
     }
 }
