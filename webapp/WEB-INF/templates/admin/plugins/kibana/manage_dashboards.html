@@ -8,7 +8,6 @@
             <@boxBody>
                 <@table>
                     <tr>
-                        <input type="hidden" name="id" />
                         <th>#i18n{kibana.manage_dashboards.columnIdKibanaDashboard}</th>
                         <th>#i18n{kibana.manage_dashboards.columnTitle}</th>
                         <th>#i18n{kibana.manage_dashboards.columnActions}</th>
@@ -16,7 +15,6 @@
                     <@tableHeadBodySeparator />
                     <#list dashboard_list as dashboard>
                         <tr>
-                            <input type="hidden" id="id_${dashboard.id?c}" name="id" />
                             <td>
                                 ${dashboard.idKibanaDashboard}
                             </td>

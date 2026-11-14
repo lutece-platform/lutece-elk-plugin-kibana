@@ -289,6 +289,38 @@ public class KibanaDashboardRenderTest
             listIds.add( matcher.group( 1 ) );
         }
         assertEquals( List.of( ), listDuplicates, strHtml );
-        assertTrue( listIds.contains( "id_3" ) && listIds.contains( "id_1234" ), strHtml );
+    }
+
+    /**
+     * The dashboard management table writes no field directly in a row: a form field outside a cell is invalid HTML.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testManageDashboardsHasNoFieldInRows( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, manageDashboardsModel( ) );
+
+        assertFalse( Pattern.compile( "<tr[^>]*>\\s*<input" ).matcher( strHtml ).find( ), strHtml );
+        assertFalse( strHtml.contains( "name=\"id\"" ), strHtml );
+    }
+
+    /**
+     * The model of the dashboard management page, with two dashboards, as ManageKibanaDashboardJspBean and its @Pager
+     * fill it.
+     *
+     * @return the model
+     */
+    private static Map<String, Object> manageDashboardsModel( )
+    {
+        Map<String, Object> model = new HashMap<>( );
+        List<Map<String, Object>> listDashboards = List.of( Map.of( "id", 3, "title", TITLE, "idKibanaDashboard", "forms_12" ),
+                Map.of( "id", 1234, "title", "Other", "idKibanaDashboard", "forms_13" ) );
+        model.put( "dashboard_list", listDashboards );
+        model.put( "paginator", new Paginator<>( listDashboards, 10, "jsp/admin/plugins/kibana/ManageDashboards.jsp", Paginator.PARAMETER_PAGE_INDEX, "1" ) );
+        model.put( "nb_items_per_page", "10" );
+
+        return model;
     }
 }
