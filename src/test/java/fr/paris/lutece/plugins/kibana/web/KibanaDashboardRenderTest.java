@@ -80,6 +80,8 @@ public class KibanaDashboardRenderTest
     private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
     private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
     private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
+    private static final String TABLER_ICONS = "target/lutece/themes/admin/shared/css/vendor/tabler/%s";
+    private static final Pattern ICON_CLASS = Pattern.compile( "class=\"(?:[^\"]*\\s)?(fa|ti) (?:fa|ti)-([\\w-]+)" );
     private static final Pattern ELEMENT_ID = Pattern.compile( "\\sid=\"([^\"]*)\"" );
     private static final String TITLE = "Stats <b>\"x\"</b>";
     private static final String TITLE_ESCAPED = "Stats &lt;b&gt;&quot;x&quot;&lt;/b&gt;";
@@ -342,5 +344,58 @@ public class KibanaDashboardRenderTest
         model.put( "nb_items_per_page", "10" );
 
         return model;
+    }
+
+    /**
+     * Lists the icons of a rendered page that the back office theme cannot display: a Font Awesome icon, or a Tabler
+     * icon missing in the Tabler stylesheets of the core.
+     *
+     * @param strHtml
+     *            the rendered page
+     * @return the icons not displayed
+     * @throws IOException
+     *             if a stylesheet cannot be read
+     */
+    private static List<String> iconsNotDisplayed( String strHtml ) throws IOException
+    {
+        StringBuilder sbStyles = new StringBuilder( );
+        for ( String strFile : new String [ ] {
+                "tabler-icons.min.css", "tabler-icons-filled.min.css"
+        } )
+        {
+            Path path = Path.of( String.format( TABLER_ICONS, strFile ) );
+            assertTrue( Files.exists( path ), "Tabler stylesheet not exploded: " + path );
+            sbStyles.append( Files.readString( path, StandardCharsets.UTF_8 ) );
+        }
+        String strStyles = sbStyles.toString( );
+        List<String> listIcons = new ArrayList<>( );
+        Matcher matcher = ICON_CLASS.matcher( strHtml );
+        while ( matcher.find( ) )
+        {
+            if ( "fa".equals( matcher.group( 1 ) ) || !strStyles.contains( ".ti-" + matcher.group( 2 ) + ":before" ) )
+            {
+                listIcons.add( matcher.group( 1 ) + "-" + matcher.group( 2 ) );
+            }
+        }
+
+        return listIcons;
+    }
+
+    /**
+     * The dashboard pages only use Tabler icons that the back office theme displays.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardPagesUseTablerIcons( ) throws Exception
+    {
+        Map<String, Object> modelList = new HashMap<>( );
+        modelList.put( "dashboards_list", List.of( Map.of( "title", TITLE, "idKibanaDashboard", "forms_12" ) ) );
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, manageDashboardsModel( ) ) + render( TEMPLATE_DASHBOARD, dashboardModel( "https://kibana.example/k" ) )
+                + render( TEMPLATE_DASHBOARD_LIST, modelList );
+
+        assertEquals( List.of( ), iconsNotDisplayed( strHtml ) );
+        assertTrue( strHtml.contains( "ti ti-trash" ), strHtml );
     }
 }
