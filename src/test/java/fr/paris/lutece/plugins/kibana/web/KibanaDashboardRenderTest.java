@@ -173,6 +173,22 @@ public class KibanaDashboardRenderTest
     }
 
     /**
+     * The dashboard writes its button titles as message keys that exist in English and in French.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardButtonTitlesAreTranslated( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_DASHBOARD, dashboardModel( "https://kibana.example/k" ) );
+
+        assertFalse( strHtml.contains( "Gestion des champs" ), strHtml );
+        assertTrue( strHtml.contains( "#i18n{kibana.kibana_dashboard.buttonIndexationFields}" ), strHtml );
+        assertEquals( List.of( ), missingKeys( strHtml ) );
+    }
+
+    /**
      * The dashboard list renders the titles as text and the dashboard id as a URL parameter.
      *
      * @throws Exception

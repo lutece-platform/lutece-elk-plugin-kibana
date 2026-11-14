@@ -9,7 +9,7 @@
                 <#if right_elasticdata_forms_management??>
                     <@aButton
                         href='jsp/admin/plugins/elasticdata/modules/forms/IndexingAppElasticData.jsp?view=modifyFormIndexation&idForm=${dashboard.idKibanaDashboard?substring(dashboard.idKibanaDashboard?index_of("_") + 1)?url}'
-                        title='Gestion des champs d\' indexation' buttonIcon='settings' size='md' color='primary' />
+                        title='#i18n{kibana.kibana_dashboard.buttonIndexationFields}' buttonIcon='settings' size='md' color='primary' />
                 </#if>
             </#if>
         </@boxHeader>
