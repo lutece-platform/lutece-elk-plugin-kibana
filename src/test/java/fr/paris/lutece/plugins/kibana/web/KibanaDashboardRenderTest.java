@@ -307,6 +307,26 @@ public class KibanaDashboardRenderTest
     }
 
     /**
+     * The delete link of a dashboard, an icon, is named with the action and the dashboard title, written as text.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testManageDashboardsDeleteLinkHasName( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, manageDashboardsModel( ) );
+
+        Matcher link = Pattern.compile( "(?s)<a href=\"jsp/admin/plugins/kibana/ManageDashboards.jsp\\?action=confirmRemoveDashboard&id_dashboard=3\"[^>]*>(.*?)</a>" )
+                .matcher( strHtml );
+        assertTrue( link.find( ), strHtml );
+        String strContent = link.group( 1 );
+        assertTrue( strContent.matches( "(?s).*<span class=\"visually-hidden\">\\s*#i18n\\{portal\\.util\\.labelDelete\\}\\s+" + Pattern.quote( TITLE_ESCAPED )
+                + "\\s*</span>.*" ), strContent );
+        assertTrue( strContent.matches( "(?s).*<i class=\"[^\"]*\" aria-hidden=\"true\"></i>.*" ), strContent );
+    }
+
+    /**
      * The model of the dashboard management page, with two dashboards, as ManageKibanaDashboardJspBean and its @Pager
      * fill it.
      *
