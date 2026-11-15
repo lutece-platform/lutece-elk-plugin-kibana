@@ -78,6 +78,7 @@ public class KibanaDashboardRenderTest
     private static final String TEMPLATE_DASHBOARD = "admin/plugins/kibana/kibana_dashboard.html";
     private static final String TEMPLATE_DASHBOARD_LIST = "admin/plugins/kibana/kibana_dashboard_list.html";
     private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
+    private static final String TEMPLATE_NO_DASHBOARD = "admin/plugins/kibana/no_dashboard.html";
     private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
     private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
     private static final String TABLER_ICONS = "target/lutece/themes/admin/shared/css/vendor/tabler/%s";
@@ -413,5 +414,52 @@ public class KibanaDashboardRenderTest
 
         assertEquals( List.of( ), iconsNotDisplayed( strHtml ) );
         assertTrue( strHtml.contains( "ti ti-trash" ), strHtml );
+    }
+
+    /**
+     * Checks that a rendered page has one level-1 heading, holding the given message key.
+     *
+     * @param strHtml
+     *            the rendered page
+     * @param strKey
+     *            the message key of the title
+     */
+    private static void assertPageHeading( String strHtml, String strKey )
+    {
+        assertEquals( 1, strHtml.split( "<h1[ >]", -1 ).length - 1, strHtml );
+        assertTrue( strHtml.matches( "(?s).*<h1[^>]*>\\s*" + Pattern.quote( "#i18n{" + strKey + "}" ) + "\\s*</h1>.*" ), strHtml );
+    }
+
+    /**
+     * The dashboard list, a page of its own, has one level-1 heading, its title.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardListHasPageHeading( ) throws Exception
+    {
+        Map<String, Object> model = new HashMap<>( );
+        model.put( "dashboards_list", List.of( Map.of( "title", TITLE, "idKibanaDashboard", "forms_12" ) ) );
+        String strHtml = render( TEMPLATE_DASHBOARD_LIST, model );
+
+        assertPageHeading( strHtml, "kibana.manage_dashboards.title" );
+        assertTrue( strHtml.contains( TITLE_ESCAPED ), strHtml );
+    }
+
+    /**
+     * The page shown when no dashboard is available has one level-1 heading, its title.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testNoDashboardHasPageHeading( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_NO_DASHBOARD, new HashMap<>( ) );
+
+        assertPageHeading( strHtml, "kibana.no_dashboard.title" );
+        assertTrue( strHtml.contains( "#i18n{kibana.no_dashboard.text}" ), strHtml );
+        assertEquals( List.of( ), missingKeys( strHtml ) );
     }
 }
