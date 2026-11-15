@@ -462,4 +462,21 @@ public class KibanaDashboardRenderTest
         assertTrue( strHtml.contains( "#i18n{kibana.no_dashboard.text}" ), strHtml );
         assertEquals( List.of( ), missingKeys( strHtml ) );
     }
+
+    /**
+     * The dashboard view has one level-1 heading, the dashboard title written as text, and keeps its indexing buttons.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardHasPageHeading( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_DASHBOARD, dashboardModel( "https://kibana.example/k" ) );
+
+        assertEquals( 1, strHtml.split( "<h1[ >]", -1 ).length - 1, strHtml );
+        assertTrue( strHtml.matches( "(?s).*<h1[^>]*>\\s*" + Pattern.quote( TITLE_ESCAPED ) + "\\s*</h1>.*" ), strHtml );
+        assertTrue( strHtml.contains( "id=\"btn-FormsDataSource\"" ), strHtml );
+        assertTrue( strHtml.contains( "#i18n{kibana.kibana_dashboard.buttonIndexationFields}" ), strHtml );
+    }
 }

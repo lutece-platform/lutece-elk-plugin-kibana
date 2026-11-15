@@ -1,6 +1,5 @@
 <#setting url_escaping_charset='UTF-8'>
-    <@box>
-        <@boxHeader title=' ${dashboard.title}' boxTools=false>
+    <@pageHeader title=dashboard.title>
             <#if dashboard.idDataSource?has_content && dashboard.idDataSource=="FormsDataSource">
                 <#if right_elasticdata_management??>
                     <@button title='#i18n{elasticdata.manage_elasticdata.buttonIndex}' buttonIcon='play' color="primary"
@@ -12,7 +11,8 @@
                         title='#i18n{kibana.kibana_dashboard.buttonIndexationFields}' buttonIcon='settings' size='md' color='primary' />
                 </#if>
             </#if>
-        </@boxHeader>
+    </@pageHeader>
+    <@box>
         <@boxBody>
 
             <#if kibana_server_user_login??>
