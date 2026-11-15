@@ -52,6 +52,7 @@ import java.util.Map;
 import java.util.Properties;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.Test;
 
@@ -79,6 +80,7 @@ public class KibanaDashboardRenderTest
     private static final String TEMPLATE_DASHBOARD_LIST = "admin/plugins/kibana/kibana_dashboard_list.html";
     private static final String TEMPLATE_MANAGE_DASHBOARDS = "admin/plugins/kibana/manage_dashboards.html";
     private static final String TEMPLATE_NO_DASHBOARD = "admin/plugins/kibana/no_dashboard.html";
+    private static final String CORE_MESSAGES = "target/lutece/WEB-INF/classes/fr/paris/lutece/portal/resources";
     private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
     private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
     private static final String TABLER_ICONS = "target/lutece/themes/admin/shared/css/vendor/tabler/%s";
@@ -277,6 +279,71 @@ public class KibanaDashboardRenderTest
 
         assertTrue( strHtml.contains( "#i18n{kibana.manage_dashboards.title}" ), strHtml );
         assertEquals( List.of( ), missingKeys( strHtml ) );
+    }
+
+    /**
+     * Every message key written by the templates of the plugin can be resolved on a site holding only the plugin and
+     * its dependencies: a kibana key exists in the messages file of the plugin, a portal key in the messages files of
+     * the core, and any other key belongs to a plugin declared as a dependency in the pom. A key of a plugin the kibana
+     * plugin does not depend on would show as a raw key on a site without that plugin.
+     *
+     * @throws Exception
+     *             if a template, a messages file or the pom cannot be read
+     */
+    @Test
+    public void testTemplateKeysExistInPluginOrDependencies( ) throws Exception
+    {
+        Pattern i18nKey = Pattern.compile( "#i18n\\{(\\w+)\\.([\\w.]+)\\}" );
+        String strPom = Files.readString( Path.of( "pom.xml" ), StandardCharsets.UTF_8 );
+        List<String> listMissing = new ArrayList<>( );
+        List<Path> listTemplates;
+        try ( Stream<Path> stream = Files.walk( Path.of( TEMPLATES_ROOT ) ) )
+        {
+            listTemplates = stream.filter( path -> path.toString( ).endsWith( ".html" ) ).sorted( ).toList( );
+        }
+        for ( Path template : listTemplates )
+        {
+            Matcher matcher = i18nKey.matcher( Files.readString( template, StandardCharsets.UTF_8 ) );
+            while ( matcher.find( ) )
+            {
+                String strPrefix = matcher.group( 1 );
+                String strKey = matcher.group( 2 );
+                boolean bFound;
+                if ( "kibana".equals( strPrefix ) )
+                {
+                    bFound = loadMessages( Path.of( String.format( MESSAGES, "" ) ) ).containsKey( strKey );
+                }
+                else
+                    if ( "portal".equals( strPrefix ) )
+                    {
+                        int nDot = strKey.indexOf( '.' );
+                        Path messages = Path.of( CORE_MESSAGES, strKey.substring( 0, nDot ) + "_messages.properties" );
+                        assumeTrue( Files.exists( Path.of( CORE_MESSAGES ) ), "core messages not unpacked" );
+                        bFound = Files.exists( messages ) && loadMessages( messages ).containsKey( strKey.substring( nDot + 1 ) );
+                    }
+                    else
+                    {
+                        bFound = strPom.contains( "<artifactId>plugin-" + strPrefix + "</artifactId>" );
+                    }
+                if ( !bFound )
+                {
+                    listMissing.add( template.getFileName( ) + " : " + matcher.group( ) );
+                }
+            }
+        }
+
+        assertEquals( List.of( ), listMissing );
+    }
+
+    private static Properties loadMessages( Path messagesFile ) throws IOException
+    {
+        Properties messages = new Properties( );
+        try ( Reader reader = Files.newBufferedReader( messagesFile, StandardCharsets.ISO_8859_1 ) )
+        {
+            messages.load( reader );
+        }
+
+        return messages;
     }
 
     /**
