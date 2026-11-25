@@ -142,7 +142,8 @@ public final class DashboardHome
     {
         if ( _dao.isDashboardExists( dashboard, _plugin ) )
         {
-            _dao.store( dashboard, _plugin );
+            // the row is found by its Kibana id: the given dashboard comes from Kibana or from a generation and has no row id
+            _dao.storeByKibanaId( dashboard, _plugin );
         }
         else
         {

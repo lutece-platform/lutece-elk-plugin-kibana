@@ -115,25 +115,39 @@ public class DashboardService
     public List<Dashboard> getDashboards( ) throws NoKibanaIndexException, NoElasticSearchServerException
     {
         List<Dashboard> listDashboards = new ArrayList<Dashboard>( );
+        for ( Dashboard availbaleDashboard : getKibanaDashboards( ) )
+        {
+            Dashboard dashboard = DashboardHome.findByKibanaId( availbaleDashboard.getIdKibanaDashboard( ) );
+            if ( dashboard != null )
+            {
+                listDashboards.add( dashboard );
+            }
+            else
+            {
+                listDashboards.add( availbaleDashboard );
+            }
+        }
+        return listDashboards;
+    }
+
+    /**
+     * Get the dashboards as Kibana lists them (id and title)
+     *
+     * @return the dashboards of Kibana
+     * @throws NoKibanaIndexException
+     *             if no Kibana index was found
+     * @throws NoElasticSearchServerException
+     *             if no Elastic server was found
+     */
+    private List<Dashboard> getKibanaDashboards( ) throws NoKibanaIndexException, NoElasticSearchServerException
+    {
         HttpAccess httpAccess = new HttpAccess( );
         Map<String, String> headers = new HashMap<>( );
         headers.put( "kbn-xsrf", "true" );
         try
         {
             String strJSON = httpAccess.doGet( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_DASHBOARD_LIST_URL, _authenticator, null, headers );
-            List<Dashboard> listAvailableDashboards = getListDashboard( strJSON );
-            for ( Dashboard availbaleDashboard : listAvailableDashboards )
-            {
-                Dashboard dashboard = DashboardHome.findByKibanaId( availbaleDashboard.getIdKibanaDashboard( ) );
-                if ( dashboard != null )
-                {
-                    listDashboards.add( dashboard );
-                }
-                else
-                {
-                    listDashboards.add( availbaleDashboard );
-                }
-            }
+            return getListDashboard( strJSON );
         }
         catch( HttpAccessException ex )
         {
@@ -146,7 +160,6 @@ public class DashboardService
                 throw new NoElasticSearchServerException( ex.getMessage( ) );
             }
         }
-        return listDashboards;
     }
 
     /**
@@ -266,17 +279,27 @@ public class DashboardService
     }
 
     /**
+     * Stores the dashboards read from Kibana: a new dashboard is created, a known one gets the title it has in Kibana and keeps its data source
+     *
+     * @param listDashboards
+     *            the dashboards as Kibana lists them
+     */
+    public void importDashboards( List<Dashboard> listDashboards )
+    {
+        for ( Dashboard dashboard : listDashboards )
+        {
+            DashboardHome.createOrUpdate( dashboard );
+        }
+    }
+
+    /**
      * Insert all dashboard to database
      */
     public void createAllDashboards( )
     {
         try
         {
-            List<Dashboard> listDashboards = getDashboards( );
-            for ( Dashboard dashboard : listDashboards )
-            {
-                DashboardHome.createOrUpdate( dashboard );
-            }
+            importDashboards( getKibanaDashboards( ) );
         }
         catch( NoElasticSearchServerException e )
         {

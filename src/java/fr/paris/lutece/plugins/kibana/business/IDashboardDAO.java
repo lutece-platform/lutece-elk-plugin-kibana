@@ -137,4 +137,14 @@ public interface IDashboardDAO
      */
     boolean isDashboardExists( Dashboard dashboard, Plugin plugin );
 
+    /**
+     * Update the dashboard having the Kibana id of the given dashboard: its title, and its data source when the given one has one
+     *
+     * @param dashboard
+     *            the dashboard read from Kibana or generated
+     * @param plugin
+     *            the Plugin
+     */
+    void storeByKibanaId( Dashboard dashboard, Plugin plugin );
+
 }

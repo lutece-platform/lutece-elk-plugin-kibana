@@ -57,6 +57,7 @@ public class DashboardDAO implements IDashboardDAO
     private static final String SQL_QUERY_DELETE = "DELETE FROM kibana_dashboard WHERE id_dashboard = ?";
     private static final String SQL_QUERY_DELETE_ALL = "DELETE FROM kibana_dashboard";
     private static final String SQL_QUERY_COUNT_DASHBOARD_KIBANA_ID = "SELECT count(*) FROM kibana_dashboard WHERE idKibanaDashboard = ?";
+    private static final String SQL_QUERY_UPDATE_BY_KIBANA_ID = "UPDATE kibana_dashboard SET title = ?, dataSourceName = COALESCE( ?, dataSourceName ) WHERE idKibanaDashboard = ?";
     private static final String SQL_QUERY_UPDATE = "UPDATE kibana_dashboard SET id_dashboard = ?, idKibanaDashboard = ?, title = ? WHERE id_dashboard = ?";
 
     /**
@@ -263,5 +264,22 @@ public class DashboardDAO implements IDashboardDAO
 
             daoUtil.executeUpdate( );
     	}
+    }
+
+    /**
+     * {@inheritDoc }
+     */
+    @Override
+    public void storeByKibanaId( Dashboard dashboard, Plugin plugin )
+    {
+        try ( DAOUtil daoUtil = new DAOUtil( SQL_QUERY_UPDATE_BY_KIBANA_ID, plugin ) )
+        {
+            int nIndex = 1;
+            daoUtil.setString( nIndex++, dashboard.getTitle( ) );
+            daoUtil.setString( nIndex++, dashboard.getIdDataSource( ) );
+            daoUtil.setString( nIndex, dashboard.getIdKibanaDashboard( ) );
+
+            daoUtil.executeUpdate( );
+        }
     }
 }

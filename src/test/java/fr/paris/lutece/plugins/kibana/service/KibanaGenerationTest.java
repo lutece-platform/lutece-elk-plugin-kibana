@@ -33,9 +33,13 @@
  */
 package fr.paris.lutece.plugins.kibana.service;
 
+import java.util.List;
+
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
+import fr.paris.lutece.plugins.kibana.business.Dashboard;
+import fr.paris.lutece.plugins.kibana.business.DashboardHome;
 import fr.paris.lutece.test.LuteceTestCase;
 
 /**
@@ -78,5 +82,56 @@ public class KibanaGenerationTest extends LuteceTestCase
         JSONObject attributes = donut.getJSONObject( "attributes" );
         assertEquals( QUOTED_TITLE, attributes.getString( "title" ) );
         assertTrue( attributes.toString( ).contains( JSONObject.quote( "userResponses.12." + QUOTED_TITLE + ".answer_choice.keyword" ) ) );
+    }
+
+    /**
+     * Importing the dashboards again refreshes the title of a dashboard renamed in Kibana
+     */
+    @Test
+    void testImportRefreshesTheTitle( )
+    {
+        Dashboard stored = DashboardHome.create( dashboard( "e2e_import_title", "Old", null ) );
+        try
+        {
+            DashboardService.getInstance( ).importDashboards( List.of( dashboard( "e2e_import_title", "New", null ) ) );
+
+            assertEquals( "New", DashboardHome.findByKibanaId( "e2e_import_title" ).getTitle( ) );
+        }
+        finally
+        {
+            DashboardHome.delete( stored.getId( ) );
+        }
+    }
+
+    /**
+     * A dashboard first imported by hand gets its data source (and its title) when module-kibana-forms generates it
+     */
+    @Test
+    void testGeneratedDashboardGetsItsDataSource( )
+    {
+        Dashboard stored = DashboardHome.create( dashboard( "FormsDataSource_e2e", "Imported", null ) );
+        try
+        {
+            DashboardService.getInstance( ).createDashboard( dashboard( "FormsDataSource_e2e", "Generated", "FormsDataSource" ) );
+
+            Dashboard reloaded = DashboardHome.findByKibanaId( "FormsDataSource_e2e" );
+            assertEquals( "FormsDataSource", reloaded.getIdDataSource( ) );
+            assertEquals( "Generated", reloaded.getTitle( ) );
+            assertEquals( stored.getId( ), reloaded.getId( ) );
+        }
+        finally
+        {
+            DashboardHome.delete( stored.getId( ) );
+        }
+    }
+
+    private static Dashboard dashboard( String strIdKibana, String strTitle, String strIdDataSource )
+    {
+        Dashboard dashboard = new Dashboard( );
+        dashboard.setIdKibanaDashboard( strIdKibana );
+        dashboard.setTitle( strTitle );
+        dashboard.setIdDataSource( strIdDataSource );
+
+        return dashboard;
     }
 }
