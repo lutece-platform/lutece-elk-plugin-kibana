@@ -104,21 +104,26 @@ public class SavedObjectService
         {
             strFieldsJSON = httpAccess.doGet( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_DASHBOARD_OBJECT_API_URL + strIdDashboard,
                     _authenticator, null, headers );
-            JSONObject jsonResult = new JSONObject( strFieldsJSON );
-            Object statusCode = jsonResult.get( "statusCode" );
-            if ( statusCode != null )
-            {
-                return null;
-            }
-            else
-            {
-                return jsonResult;
-            }
+            return parseSavedObject( strFieldsJSON );
         }
         catch( HttpAccessException e )
         {
             return null;
         }
+    }
+
+    /**
+     * Reads the answer of Kibana to the request of a saved object
+     *
+     * @param strJSON
+     *            the answer of Kibana
+     * @return the saved object, or null when Kibana answered an error (statusCode)
+     */
+    static JSONObject parseSavedObject( String strJSON )
+    {
+        JSONObject jsonResult = new JSONObject( strJSON );
+        // an existing saved object has no statusCode: JSONObject.get would throw on the missing key
+        return jsonResult.has( "statusCode" ) ? null : jsonResult;
     }
 
     public static void initEnvironnement( )
@@ -191,8 +196,7 @@ public class SavedObjectService
             headers.put( "kbn-xsrf", "true" );
             String strResult = httpAccess.doGet( KIBANA_SERVER_URL + KIBANA_SERVER_SPACE_API_URL + "/" + strSpaceId, _authenticator, null, headers, null );
             JSONObject jsonResult = new JSONObject( strResult );
-            Object statusCode = jsonResult.get( "statusCode" );
-            if ( statusCode != null )
+            if ( jsonResult.has( "statusCode" ) )
             {
                 return false;
             }
