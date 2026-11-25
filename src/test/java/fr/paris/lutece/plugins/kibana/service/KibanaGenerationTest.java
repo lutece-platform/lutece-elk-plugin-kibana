@@ -35,6 +35,7 @@ package fr.paris.lutece.plugins.kibana.service;
 
 import java.util.List;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 
@@ -82,6 +83,65 @@ public class KibanaGenerationTest extends LuteceTestCase
         JSONObject attributes = donut.getJSONObject( "attributes" );
         assertEquals( QUOTED_TITLE, attributes.getString( "title" ) );
         assertTrue( attributes.toString( ).contains( JSONObject.quote( "userResponses.12." + QUOTED_TITLE + ".answer_choice.keyword" ) ) );
+    }
+
+    /**
+     * The data table of a text question is sent as valid JSON, its state (visState, a JSON string) holds the exact title and field, for a
+     * plain title and for a title with a quote or a backslash
+     */
+    @Test
+    void testDataTableStateIsValidJson( )
+    {
+        for ( String strTitle : List.of( "Plain title", QUOTED_TITLE ) )
+        {
+            String strField = "userResponses.12." + strTitle + ".keyword";
+            JSONObject attributes = importedObject( VisualizationService.buildDataTableTopValueBody( strTitle, strField, "visu-2", "formsdatasource",
+                    "documentTypeName.keyword : formResponse and formId : 3" ) ).getJSONObject( "attributes" );
+
+            JSONObject visState = new JSONObject( attributes.getString( "visState" ) );
+            assertEquals( strTitle, visState.getString( "title" ) );
+            assertEquals( strField, visState.getJSONArray( "aggs" ).getJSONObject( 1 ).getJSONObject( "params" ).getString( "field" ) );
+            assertEquals( strTitle, visState.getJSONArray( "aggs" ).getJSONObject( 1 ).getJSONObject( "params" ).getString( "customLabel" ) );
+            JSONObject searchSource = new JSONObject( attributes.getJSONObject( "kibanaSavedObjectMeta" ).getString( "searchSourceJSON" ) );
+            assertEquals( "documentTypeName.keyword : formResponse and formId : 3", searchSource.getJSONObject( "query" ).getString( "query" ) );
+        }
+    }
+
+    /**
+     * The map of a geolocation question is sent as valid JSON, with the exact title and its layers (layerListJSON, a JSON string) on the
+     * exact field, for a plain title and for a title with a quote or a backslash
+     */
+    @Test
+    void testMapStateIsValidJson( )
+    {
+        for ( String strTitle : List.of( "Plain title", QUOTED_TITLE ) )
+        {
+            String strField = "userResponses.12." + strTitle + ".elastic.geopoint";
+            JSONObject attributes = importedObject( VisualizationService.buildMapBody( strTitle, strField, "visu-3", "formsdatasource",
+                    "documentTypeName.keyword : formResponse and formId : 3" ) ).getJSONObject( "attributes" );
+
+            assertEquals( strTitle, attributes.getString( "title" ) );
+            JSONArray layers = new JSONArray( attributes.getString( "layerListJSON" ) );
+            assertEquals( strField, layers.getJSONObject( 1 ).getJSONObject( "sourceDescriptor" ).getString( "geoField" ) );
+            assertEquals( "userResponses.12." + strTitle + ".address",
+                    layers.getJSONObject( 1 ).getJSONObject( "sourceDescriptor" ).getJSONArray( "tooltipProperties" ).getString( 0 ) );
+            assertEquals( "userResponses.12." + strTitle + ".address.keyword",
+                    layers.getJSONObject( 2 ).getJSONObject( "sourceDescriptor" ).getJSONArray( "metrics" ).getJSONObject( 1 ).getString( "field" ) );
+            new JSONObject( attributes.getString( "mapStateJSON" ) );
+            new JSONObject( attributes.getString( "uiStateJSON" ) );
+        }
+    }
+
+    /**
+     * The saved object of an import body
+     *
+     * @param strBody
+     *            the body sent to Kibana
+     * @return the first saved object of the body
+     */
+    private static JSONObject importedObject( String strBody )
+    {
+        return new JSONObject( strBody ).getJSONArray( "objects" ).getJSONObject( 0 );
     }
 
     /**

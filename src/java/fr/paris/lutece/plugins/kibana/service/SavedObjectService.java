@@ -635,19 +635,56 @@ public class SavedObjectService
      */
     private static final void doPostSavedObject( JSONObject savedObject )
     {
-        Map<String, String> headers = new HashMap<>( );
-        headers.put( "kbn-xsrf", "true" );
-        HttpAccess httpAccess = new HttpAccess( );
+        postImport( importBody( savedObject ) );
+    }
+
+    /**
+     * Body of the import request of a saved object
+     *
+     * @param savedObject
+     *            the saved object
+     * @return the body sent to Kibana
+     */
+    static String importBody( JSONObject savedObject )
+    {
         JSONObject objCreate = new JSONObject( );
         JSONArray jsonArray = new JSONArray( );
         jsonArray.put( savedObject );
         objCreate.put( "objects", jsonArray );
         objCreate.put( "version", "1" );
-        String strObject = objCreate.toString( );
-        strObject = removeUnusedBackSlash( strObject );
+        return removeUnusedBackSlash( objCreate.toString( ) );
+    }
+
+    /**
+     * Body of the import request of a saved object built with the JSON library (nested JSON strings written with JSONObject.toString), sent
+     * as serialized: no backslash removal
+     *
+     * @param savedObject
+     *            the saved object
+     * @return the body sent to Kibana
+     */
+    static String importRequestBody( JSONObject savedObject )
+    {
+        JSONObject objCreate = new JSONObject( );
+        objCreate.put( "objects", new JSONArray( ).put( savedObject ) );
+        objCreate.put( "version", "1" );
+        return objCreate.toString( );
+    }
+
+    /**
+     * Posts a body to the dashboard import API of Kibana, as is
+     *
+     * @param strBody
+     *            the JSON body
+     */
+    static void postImport( String strBody )
+    {
+        Map<String, String> headers = new HashMap<>( );
+        headers.put( "kbn-xsrf", "true" );
+        HttpAccess httpAccess = new HttpAccess( );
         try
         {
-            httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/kibana/dashboards/import?force=true", strObject, _authenticator,
+            httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/kibana/dashboards/import?force=true", strBody, _authenticator,
                     null, headers, null );
         }
         catch( HttpAccessException ex )
