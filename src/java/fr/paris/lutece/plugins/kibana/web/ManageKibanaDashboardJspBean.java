@@ -60,9 +60,14 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 @RequestScoped
 @Named
-@Controller( controllerJsp = "ManageDashboards.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = "KIBANA_MANAGEMENT", securityTokenEnabled = false )
+@Controller( controllerJsp = "ManageDashboards.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = ManageKibanaDashboardJspBean.RIGHT_MANAGE_DASHBOARDS, securityTokenEnabled = false )
 public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
 {
+    /**
+     * Right of the dashboard management feature (kibana.xml): the viewer right KIBANA_MANAGEMENT does not give access to it
+     */
+    public static final String RIGHT_MANAGE_DASHBOARDS = "KIBANA_RBAC_MANAGEMENT";
+
     // Uid
     private static final long serialVersionUID = 2675669204436156692L;
 
