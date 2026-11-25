@@ -89,6 +89,8 @@ public class KibanaDashboardJspBean extends MVCAdminJspBean
     private static final String MARK_KIBANA_SERVER_SPACE_ID = "kibana_server_space_id";
     private static final String MARK_ELASTICDATA_FORMS_MANAGEMENT = "right_elasticdata_forms_management";
     private static final String MARK_ELASTICDATA_MANAGEMENT = "right_elasticdata_management";
+    private static final String MARK_INDEX_TOKEN = "index_token";
+    private static final String ACTION_ELASTICDATA_INDEX = "index";
     private static final String MARK_DASHBOARDS_LIST = "dashboards_list";
     private static final String MARK_DASHBOARD = "dashboard";
     private static final String MARK_ERROR_MESSAGE = "error_message";
@@ -139,6 +141,8 @@ public class KibanaDashboardJspBean extends MVCAdminJspBean
                 if ( rightList.stream( ).anyMatch( i -> i.getId( ).equals( RIGHT_ELASTICDATA_MANAGEMENT ) ) )
                 {
                     model.put( MARK_ELASTICDATA_MANAGEMENT, true );
+                    // token of the full indexing action of elasticdata, posted by the Index button
+                    model.put( MARK_INDEX_TOKEN, getSecurityTokenService( ).getToken( request, ACTION_ELASTICDATA_INDEX ) );
                 }
 
                 return getPage( PROPERTY_PAGE_TITLE_DASHBOARD, TEMPLATE_DASHBOARD, model );

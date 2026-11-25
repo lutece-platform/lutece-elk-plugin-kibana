@@ -2,8 +2,14 @@
     <@pageHeader title=dashboard.title>
             <#if dashboard.idDataSource?has_content && dashboard.idDataSource=="FormsDataSource">
                 <#if right_elasticdata_management??>
-                    <@button title='#i18n{elasticdata.manage_elasticdata.buttonIndex}' buttonIcon='play' color="primary"
-                        params={"data-indexId": "FormsDataSource"} id='btn-FormsDataSource' />
+                    <#-- full indexing: the token-protected action of elasticdata (POST), the page of elasticdata then shows its progress -->
+                    <@tform action='jsp/admin/plugins/elasticdata/ManageElasticData.jsp' method='post' class='d-inline'>
+                        <@input type='hidden' name='action' value='index' />
+                        <@input type='hidden' name='data_source' value='FormsDataSource' />
+                        <@input type='hidden' name='_csrftoken' value=index_token!'' />
+                        <@button type='submit' title='#i18n{elasticdata.manage_elasticdata.buttonIndex}' buttonIcon='play' color="primary"
+                            params={"data-indexId": "FormsDataSource"} id='btn-FormsDataSource' />
+                    </@tform>
                 </#if>
                 <#if right_elasticdata_forms_management??>
                     <@aButton
@@ -36,75 +42,42 @@
         </@boxBody>
     </@box>
     <script>
-        // variables
-        const datasources = document.querySelectorAll("*[data-indexId]");
-        // check if one of datasources is indexing;
+        // data sources with an indexing button: their progress is read from the status view of elasticdata (JSON)
+        const datasources = document.querySelectorAll("[data-indexId]");
         async function check() {
-            if (datasources != null) {
-                for (const datasource of datasources) {
-                    const dataSourceId = datasource.getAttribute('data-indexId');
-                    await getStatus(dataSourceId).then(json => {
-
-                        if (json.percent >= 100) {
-                            document.getElementById(dataSourceId).style.display = "none";
-                            document.getElementById("btn-" + dataSourceId).disabled = false;
-                        } else {
-                            progressBar(dataSourceId, json)
-                        }
-                    });
-                }
+            for (const datasource of datasources) {
+                const dataSourceId = datasource.getAttribute('data-indexId');
+                progressBar(dataSourceId, await getStatus(dataSourceId));
             }
         }
-        // get index status 
+        // get index status: { nbTotalObj, currentNbIndexedObj, isRunning, progress }
         async function getStatus(dataSourceId) {
-            let response = await fetch(
-                "jsp/admin/plugins/elasticdata/IndexingElasticData.jsp?action=checkIndexStatus&data_source=" +
-                dataSourceId);
-            let data = await response.json()
-            return data;
+            const response = await fetch(
+                "jsp/admin/plugins/elasticdata/IndexingElasticData.jsp?view=checkIndexStatus&data_source=" +
+                encodeURIComponent(dataSourceId));
+            if (!response.ok) {
+                return null;
+            }
+            return response.json();
         }
-        // run indexation
-        async function runIndex(dataSourceId) {
-            let response = await fetch(
-                "jsp/admin/plugins/elasticdata/IndexingElasticData.jsp?action=index&data_source=" +
-                dataSourceId);
-            let data = await response.json()
-        }
-        // checking
-
-        setInterval(function () {
-            check()
-        }, 500);
-        // progress bar
+        // progress bar shown, and button disabled, while an indexing runs
         function progressBar(dataSourceId, json) {
             const progressBar = document.getElementById(dataSourceId);
-            if (json !== null) {
-                const percent = json.percent;
-                const nbTotalObj = json.nbTotalObj;
-                const currentNbIndexedObj = json.currentNbIndexedObj;
-                if (percent > 0) {
-                    progressBar.style.display = 'block';
-                    progressBar.getElementsByClassName('.progress');
-                    document.getElementById("btn-" + dataSourceId).disabled = true
-                    const bar = progressBar.querySelector("*[aria-valuenow]");
-                    bar.setAttribute("aria-valuenow", percent);
-                    bar.style.width = percent + "%"
-                    bar.textContent = percent.toFixed(2) + "%" + " (" + currentNbIndexedObj + "/" + nbTotalObj + ")";
-                    if (percent >= 100) {
-                        document.getElementById("btn-" + dataSourceId).disabled = false;
-                    }
-                };
+            const button = document.getElementById("btn-" + dataSourceId);
+            if (json === null || !json.isRunning) {
+                progressBar.style.display = 'none';
+                button.disabled = false;
+                return;
             }
+            progressBar.style.display = 'block';
+            button.disabled = true;
+            const bar = progressBar.querySelector("[aria-valuenow]");
+            bar.setAttribute("aria-valuenow", json.progress);
+            bar.style.width = json.progress + "%";
+            bar.textContent = json.progress.toFixed(2) + "%" + " (" + json.currentNbIndexedObj + "/" + json.nbTotalObj + ")";
         }
-        // register btn listeners
-        for (datasource of datasources) {
-            datasource.addEventListener('click', async function (event) {
-                event.preventDefault();
-                const dataSourceId = event.target.getAttribute('data-indexId');
-                event.target.disabled = true
-                const progressBar = document.getElementById(dataSourceId);
-                runIndex(dataSourceId);
-                progressBar.style.display = 'block';
-            }, false);
+        if (datasources.length > 0) {
+            check();
+            setInterval(check, 1500);
         }
     </script>

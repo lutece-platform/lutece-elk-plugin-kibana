@@ -139,6 +139,7 @@ public class KibanaDashboardRenderTest
         model.put( "kibana_server_space_id", "default" );
         model.put( "right_elasticdata_management", true );
         model.put( "right_elasticdata_forms_management", true );
+        model.put( "index_token", "tok-index-42" );
 
         return model;
     }
@@ -158,6 +159,33 @@ public class KibanaDashboardRenderTest
         assertTrue( strHtml.contains( "src=\"https://kibana.example/k/s/default/app/kibana#/dashboard/forms_12?embed=true" ), strHtml );
         assertTrue( strHtml.contains( "data-indexid=\"FormsDataSource\"" ), strHtml );
         assertTrue( strHtml.contains( "idForm=12\"" ), strHtml );
+    }
+
+    /**
+     * The indexing button posts the token-protected full indexing action of elasticdata, and the progress bar polls the
+     * JSON status view of elasticdata (checkIndexStatus is a view since LUT-34209: with action= the elasticdata home page,
+     * HTML, was answered and the script failed on every poll).
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testDashboardIndexingUsesElasticdataEndpoints( ) throws Exception
+    {
+        String strHtml = render( TEMPLATE_DASHBOARD, dashboardModel( "https://kibana.example/k" ) );
+
+        assertTrue( strHtml.contains( "IndexingElasticData.jsp?view=checkIndexStatus&data_source=" ), strHtml );
+        assertFalse( strHtml.contains( "action=checkIndexStatus" ), strHtml );
+        assertFalse( strHtml.contains( "IndexingElasticData.jsp?action=" ), strHtml );
+        assertFalse( strHtml.contains( "json.percent" ), strHtml );
+        assertTrue( strHtml.contains( "json.isRunning" ), strHtml );
+        Matcher form = Pattern.compile( "(?s)<form[^>]*action=\"jsp/admin/plugins/elasticdata/ManageElasticData.jsp\"[^>]*>(.*?)</form>" ).matcher( strHtml );
+        assertTrue( form.find( ), strHtml );
+        assertTrue( form.group( 0 ).matches( "(?s)<form[^>]*method=\"post\".*" ), form.group( 0 ) );
+        assertTrue( form.group( 1 ).matches( "(?s).*name=\"action\" value=\"index\".*" ), form.group( 1 ) );
+        assertTrue( form.group( 1 ).matches( "(?s).*name=\"data_source\" value=\"FormsDataSource\".*" ), form.group( 1 ) );
+        assertTrue( form.group( 1 ).matches( "(?s).*name=\"_csrftoken\" value=\"tok-index-42\".*" ), form.group( 1 ) );
+        assertTrue( form.group( 1 ).contains( "data-indexid=\"FormsDataSource\"" ), form.group( 1 ) );
     }
 
     /**
