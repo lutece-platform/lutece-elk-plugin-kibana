@@ -50,6 +50,8 @@ import fr.paris.lutece.util.url.UrlItem;
 
 import java.util.List;
 
+import org.apache.commons.lang3.math.NumberUtils;
+
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.inject.Named;
@@ -60,7 +62,7 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 @RequestScoped
 @Named
-@Controller( controllerJsp = "ManageDashboards.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = ManageKibanaDashboardJspBean.RIGHT_MANAGE_DASHBOARDS, securityTokenEnabled = false )
+@Controller( controllerJsp = "ManageDashboards.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = ManageKibanaDashboardJspBean.RIGHT_MANAGE_DASHBOARDS, securityTokenEnabled = true )
 public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
 {
     /**
@@ -86,13 +88,17 @@ public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
 
     // Messages
     private static final String MESSAGE_CONFIRM_REMOVE_DASHBOARD = "kibana.remove_dashboard.confirm";
+    private static final String MESSAGE_ERROR_DASHBOARD_NOT_FOUND = "kibana.manage_dashboards.errorDashboardNotFound";
+
+    // Markers
+    private static final String MARK_IMPORT_TOKEN = "import_token";
 
     // Views
     private static final String VIEW_MANAGE_DASHBOARDS = "manageDashboards";
 
     // Actions
     private static final String ACTION_IMPORT_DASHBOARDS = "importDashboards";
-    private static final String ACTION_CONFIRM_REMOVE_DASHBOARD = "confirmRemoveDashboard";
+    private static final String VIEW_CONFIRM_REMOVE_DASHBOARD = "confirmRemoveDashboard";
     private static final String ACTION_REMOVE_DASHBOARD = "removeDashboard";
 
     @Inject
@@ -118,6 +124,8 @@ public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
         _pager.withBaseUrl( url.getUrl( ) )
                 .withListItem( listDashboards )
                 .populateModels( request, _model, getLocale( ) );
+        // token of the import action, posted by the import form
+        _model.put( MARK_IMPORT_TOKEN, getSecurityTokenService( ).getToken( request, ACTION_IMPORT_DASHBOARDS ) );
 
         return getPage( PROPERTY_PAGE_TITLE_MANAGE_DASHBOARDS, TEMPLATE_MANAGE_DASHBOARDS, _model );
     }
@@ -142,10 +150,15 @@ public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
      *            The Http request
      * @return the html code to confirm
      */
-    @Action( ACTION_CONFIRM_REMOVE_DASHBOARD )
+    @View( value = VIEW_CONFIRM_REMOVE_DASHBOARD, securityTokenAction = ACTION_REMOVE_DASHBOARD )
     public String getConfirmRemoveDashboard( HttpServletRequest request )
     {
-        int nId = Integer.parseInt( request.getParameter( KibanaConstants.PARAMETER_ID_DASHBOARD ) );
+        int nId = NumberUtils.toInt( request.getParameter( KibanaConstants.PARAMETER_ID_DASHBOARD ), -1 );
+        if ( DashboardHome.findByPrimaryKey( nId ) == null )
+        {
+            addError( MESSAGE_ERROR_DASHBOARD_NOT_FOUND, getLocale( ) );
+            return redirectView( request, VIEW_MANAGE_DASHBOARDS );
+        }
         UrlItem url = new UrlItem( getActionUrl( ACTION_REMOVE_DASHBOARD ) );
         url.addParameter( KibanaConstants.PARAMETER_ID_DASHBOARD, nId );
 
@@ -163,7 +176,12 @@ public class ManageKibanaDashboardJspBean extends MVCAdminJspBean
     @Action( value = ACTION_REMOVE_DASHBOARD )
     public String doDeleteDashboard( HttpServletRequest request )
     {
-        int nIdDashboard = Integer.parseInt( request.getParameter( KibanaConstants.PARAMETER_ID_DASHBOARD ) );
+        int nIdDashboard = NumberUtils.toInt( request.getParameter( KibanaConstants.PARAMETER_ID_DASHBOARD ), -1 );
+        if ( DashboardHome.findByPrimaryKey( nIdDashboard ) == null )
+        {
+            addError( MESSAGE_ERROR_DASHBOARD_NOT_FOUND, getLocale( ) );
+            return redirectView( request, VIEW_MANAGE_DASHBOARDS );
+        }
 
         DashboardService.getInstance( ).deleteDashboard( nIdDashboard );
 

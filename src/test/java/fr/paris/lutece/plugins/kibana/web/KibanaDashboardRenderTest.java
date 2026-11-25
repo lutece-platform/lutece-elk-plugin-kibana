@@ -431,7 +431,7 @@ public class KibanaDashboardRenderTest
     {
         String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, manageDashboardsModel( ) );
 
-        Matcher link = Pattern.compile( "(?s)<a href=\"jsp/admin/plugins/kibana/ManageDashboards.jsp\\?action=confirmRemoveDashboard&id_dashboard=3\"[^>]*>(.*?)</a>" )
+        Matcher link = Pattern.compile( "(?s)<a href=\"jsp/admin/plugins/kibana/ManageDashboards.jsp\\?view=confirmRemoveDashboard&id_dashboard=3\"[^>]*>(.*?)</a>" )
                 .matcher( strHtml );
         assertTrue( link.find( ), strHtml );
         String strContent = link.group( 1 );

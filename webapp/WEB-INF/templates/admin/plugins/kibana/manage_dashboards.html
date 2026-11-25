@@ -1,6 +1,9 @@
 <@pageHeader title='#i18n{kibana.manage_dashboards.title}'>
-    <@aButton href='jsp/admin/plugins/kibana/ManageDashboards.jsp?action=importDashboards' buttonIcon='plus'
-        title='#i18n{kibana.manage_dashboard.buttonImport}' hideTitle=['xs','sm'] size='sm' />
+    <@tform action='jsp/admin/plugins/kibana/ManageDashboards.jsp' method='post' class='d-inline'>
+        <@input type='hidden' name='action' value='importDashboards' />
+        <@input type='hidden' name='_csrftoken' value=import_token!'' />
+        <@button type='submit' buttonIcon='plus' title='#i18n{kibana.manage_dashboard.buttonImport}' hideTitle=['xs','sm'] size='sm' />
+    </@tform>
 </@pageHeader>
 <@row>
     <@columns>
@@ -22,7 +25,7 @@
                                 ${dashboard.title}
                             </td>
                             <td>
-                                <a href="jsp/admin/plugins/kibana/ManageDashboards.jsp?action=confirmRemoveDashboard&id_dashboard=${dashboard.id}"
+                                <a href="jsp/admin/plugins/kibana/ManageDashboards.jsp?view=confirmRemoveDashboard&id_dashboard=${dashboard.id}"
                                     class="btn btn-danger btn-sm" title="#i18n{portal.util.labelDelete}">
                                     <@icon style='trash' />
                                     <span class="visually-hidden">#i18n{portal.util.labelDelete} ${dashboard.title}</span>

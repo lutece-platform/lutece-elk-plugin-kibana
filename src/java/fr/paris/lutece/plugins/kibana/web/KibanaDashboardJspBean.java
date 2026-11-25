@@ -59,7 +59,7 @@ import fr.paris.lutece.portal.util.mvc.commons.annotations.View;
  */
 @RequestScoped
 @Named
-@Controller( controllerJsp = "KibanaDashboard.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = KibanaDashboardJspBean.RIGHT_KIBANADASHBOARD )
+@Controller( controllerJsp = "KibanaDashboard.jsp", controllerPath = "jsp/admin/plugins/kibana/", right = KibanaDashboardJspBean.RIGHT_KIBANADASHBOARD, securityTokenEnabled = true )
 public class KibanaDashboardJspBean extends MVCAdminJspBean
 {
     // Right
