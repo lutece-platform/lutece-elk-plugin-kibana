@@ -106,9 +106,35 @@ public class VisualizationService
     public static void createDonutLensVisualization( String strTitle, String strFieldName, String strIdVisualization, String strIdIndexPattern,
             String queryFilter )
     {
+        SavedObjectService.create( buildDonutLensVisualization( strTitle, strFieldName, strIdVisualization, strIdIndexPattern, queryFilter ) );
+    }
+
+    /**
+     * Builds the donut lens visualization of a choice question
+     *
+     * @param strTitle
+     *            the title of the question
+     * @param strFieldName
+     *            the indexed field
+     * @param strIdVisualization
+     *            the id of the visualization
+     * @param strIdIndexPattern
+     *            the index pattern
+     * @param queryFilter
+     *            the query of the visualization
+     * @return the saved object of the visualization
+     */
+    static JSONObject buildDonutLensVisualization( String strTitle, String strFieldName, String strIdVisualization, String strIdIndexPattern,
+            String queryFilter )
+    {
         String strGroupId = UUID.randomUUID( ).toString( );
         String strLayerId = UUID.randomUUID( ).toString( );
         String strColumnId = UUID.randomUUID( ).toString( );
+        // the texts written in the JSON source below are escaped: a quote or a backslash of a question title broke the parsing
+        strTitle = jsonText( strTitle );
+        strFieldName = jsonText( strFieldName );
+        queryFilter = jsonText( queryFilter );
+        strIdIndexPattern = jsonText( strIdIndexPattern );
         String strDonutObj = "{\"attributes\":{\"description\":\"\",\"state\":{\"datasourceStates\":{\"indexpattern\":{\"layers\":{\"" + strLayerId
                 + "\":{\"columnOrder\":[\"" + strGroupId + "\",\"" + strColumnId + "\"],\"columns\":{\"" + strGroupId
                 + "\":{\"dataType\":\"string\",\"isBucketed\":true,\"label\":\"" + strTitle
@@ -124,7 +150,20 @@ public class VisualizationService
                 + "\",\"name\":\"indexpattern-datasource-current-indexpattern\",\"type\":\"index-pattern\"},{\"id\":\"" + strIdIndexPattern
                 + "\",\"name\":\"indexpattern-datasource-layer-" + strLayerId
                 + "\",\"type\":\"index-pattern\"}],\"type\":\"lens\",\"updated_at\":\"2020-12-27T09:57:38.881Z\",\"version\":\"WzQ3Mzk2LDRd\"}";
-        SavedObjectService.create( new JSONObject( strDonutObj ) );
+        return new JSONObject( strDonutObj );
+    }
+
+    /**
+     * Escapes a text for a JSON string literal, without the enclosing quotes
+     *
+     * @param strText
+     *            the text
+     * @return the escaped text
+     */
+    private static String jsonText( String strText )
+    {
+        String strQuoted = JSONObject.quote( strText );
+        return strQuoted.substring( 1, strQuoted.length( ) - 1 );
     }
 
     /**

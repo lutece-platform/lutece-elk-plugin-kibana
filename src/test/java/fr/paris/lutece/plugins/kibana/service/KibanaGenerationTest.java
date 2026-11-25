@@ -43,6 +43,8 @@ import fr.paris.lutece.test.LuteceTestCase;
  */
 public class KibanaGenerationTest extends LuteceTestCase
 {
+    private static final String QUOTED_TITLE = "Votre \"quartier\" \\ préféré";
+
     /**
      * An existing dashboard (Kibana answers the saved object, without statusCode) is read: it is deleted before being generated again
      */
@@ -62,5 +64,19 @@ public class KibanaGenerationTest extends LuteceTestCase
     void testErrorAnswerGivesNoDashboard( )
     {
         assertNull( SavedObjectService.parseSavedObject( "{\"statusCode\":404,\"error\":\"Not Found\",\"message\":\"Saved object not found\"}" ) );
+    }
+
+    /**
+     * A choice question whose title holds a quote or a backslash gets its donut visualization, with its exact title
+     */
+    @Test
+    void testDonutOfAQuotedTitle( )
+    {
+        JSONObject donut = VisualizationService.buildDonutLensVisualization( QUOTED_TITLE, "userResponses.12." + QUOTED_TITLE + ".answer_choice.keyword",
+                "visu-1", "formsdatasource", "documentTypeName.keyword : formResponse and formId : 3" );
+
+        JSONObject attributes = donut.getJSONObject( "attributes" );
+        assertEquals( QUOTED_TITLE, attributes.getString( "title" ) );
+        assertTrue( attributes.toString( ).contains( JSONObject.quote( "userResponses.12." + QUOTED_TITLE + ".answer_choice.keyword" ) ) );
     }
 }
