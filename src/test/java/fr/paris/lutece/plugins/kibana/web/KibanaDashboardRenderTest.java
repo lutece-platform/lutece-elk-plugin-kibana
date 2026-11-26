@@ -574,4 +574,22 @@ public class KibanaDashboardRenderTest
         assertTrue( strHtml.contains( "id=\"btn-FormsDataSource\"" ), strHtml );
         assertTrue( strHtml.contains( "#i18n{kibana.kibana_dashboard.buttonIndexationFields}" ), strHtml );
     }
+
+    /**
+     * The error of an action refused on the management screen (dashboard missing or unknown) is shown on that screen.
+     *
+     * @throws Exception
+     *             if the rendering fails
+     */
+    @Test
+    public void testManageDashboardsShowsTheErrors( ) throws Exception
+    {
+        Map<String, Object> model = manageDashboardsModel( );
+        model.put( "errors", List.of( Map.of( "message", "Dashboard bh_pn3 does not exist" ) ) );
+        model.put( "infos", List.of( Map.of( "message", "Info bh_pn3" ) ) );
+        String strHtml = render( TEMPLATE_MANAGE_DASHBOARDS, model );
+
+        assertTrue( strHtml.contains( "Dashboard bh_pn3 does not exist" ), strHtml );
+        assertTrue( strHtml.contains( "Info bh_pn3" ), strHtml );
+    }
 }
