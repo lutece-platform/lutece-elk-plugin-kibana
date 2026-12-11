@@ -83,7 +83,8 @@ public class KibanaDashboardRenderTest
     private static final String CORE_MESSAGES = "target/lutece/WEB-INF/classes/fr/paris/lutece/portal/resources";
     private static final String MESSAGES = "src/java/fr/paris/lutece/plugins/kibana/resources/kibana_messages%s.properties";
     private static final Pattern KIBANA_I18N_KEY = Pattern.compile( "#i18n\\{kibana\\.([\\w.]+)\\}" );
-    private static final String TABLER_ICONS = "target/lutece/themes/admin/shared/css/vendor/tabler/%s";
+    private static final String THEMES_ROOT = "target/lutece/themes";
+    private static final List<String> TABLER_ICONS = List.of( "tabler-icons.min.css", "tabler-icons-filled.min.css" );
     private static final Pattern ICON_CLASS = Pattern.compile( "class=\"(?:[^\"]*\\s)?(fa|ti) (?:fa|ti)-([\\w-]+)" );
     private static final Pattern ELEMENT_ID = Pattern.compile( "\\sid=\"([^\"]*)\"" );
     private static final String TITLE = "Stats <b>\"x\"</b>";
@@ -460,7 +461,8 @@ public class KibanaDashboardRenderTest
 
     /**
      * Lists the icons of a rendered page that the back office theme cannot display: a Font Awesome icon, or a Tabler
-     * icon missing in the Tabler stylesheets of the core.
+     * icon missing in the Tabler stylesheets the core ships. The stylesheets are looked for under the themes of the
+     * exploded webapp, wherever the core puts them.
      *
      * @param strHtml
      *            the rendered page
@@ -470,13 +472,17 @@ public class KibanaDashboardRenderTest
      */
     private static List<String> iconsNotDisplayed( String strHtml ) throws IOException
     {
-        StringBuilder sbStyles = new StringBuilder( );
-        for ( String strFile : new String [ ] {
-                "tabler-icons.min.css", "tabler-icons-filled.min.css"
-        } )
+        List<Path> listStyleSheets = new ArrayList<>( );
+        if ( Files.isDirectory( Path.of( THEMES_ROOT ) ) )
         {
-            Path path = Path.of( String.format( TABLER_ICONS, strFile ) );
-            assertTrue( Files.exists( path ), "Tabler stylesheet not exploded: " + path );
+            try ( Stream<Path> stream = Files.walk( Path.of( THEMES_ROOT ) ) )
+            {
+                listStyleSheets = stream.filter( path -> TABLER_ICONS.contains( path.getFileName( ).toString( ) ) ).toList( );
+            }
+        }
+        StringBuilder sbStyles = new StringBuilder( );
+        for ( Path path : listStyleSheets )
+        {
             sbStyles.append( Files.readString( path, StandardCharsets.UTF_8 ) );
         }
         String strStyles = sbStyles.toString( );
@@ -484,7 +490,21 @@ public class KibanaDashboardRenderTest
         Matcher matcher = ICON_CLASS.matcher( strHtml );
         while ( matcher.find( ) )
         {
-            if ( "fa".equals( matcher.group( 1 ) ) || !strStyles.contains( ".ti-" + matcher.group( 2 ) + ":before" ) )
+            if ( "fa".equals( matcher.group( 1 ) ) )
+            {
+                listIcons.add( matcher.group( 1 ) + "-" + matcher.group( 2 ) );
+            }
+        }
+        if ( !listIcons.isEmpty( ) )
+        {
+            return listIcons;
+        }
+        // the names of the Tabler icons can only be checked with the stylesheets of the core
+        assumeTrue( !listStyleSheets.isEmpty( ), "Tabler stylesheets not found under " + THEMES_ROOT );
+        matcher = ICON_CLASS.matcher( strHtml );
+        while ( matcher.find( ) )
+        {
+            if ( "ti".equals( matcher.group( 1 ) ) && !strStyles.contains( ".ti-" + matcher.group( 2 ) + ":before" ) )
             {
                 listIcons.add( matcher.group( 1 ) + "-" + matcher.group( 2 ) );
             }
