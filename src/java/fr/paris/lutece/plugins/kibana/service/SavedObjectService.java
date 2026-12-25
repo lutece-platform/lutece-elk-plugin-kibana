@@ -529,8 +529,7 @@ public class SavedObjectService
         }
         catch( ElasticClientException e )
         {
-            // TODO Auto-generated catch block
-            e.printStackTrace( );
+            AppLogService.error( "Unable to connect to Elastic server", e );
         }
         return parentList;
     }
