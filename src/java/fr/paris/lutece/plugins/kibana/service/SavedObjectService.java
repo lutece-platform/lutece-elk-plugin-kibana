@@ -39,14 +39,16 @@ import fr.paris.lutece.plugins.kibana.business.Dashboard;
 import fr.paris.lutece.plugins.kibana.business.Gird;
 import fr.paris.lutece.plugins.libraryelastic.util.Elastic;
 import fr.paris.lutece.plugins.libraryelastic.util.ElasticClientException;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
+import fr.paris.lutece.portal.service.util.RepeatedErrorLog;
 import fr.paris.lutece.util.ReferenceItem;
 import fr.paris.lutece.util.ReferenceList;
 import fr.paris.lutece.util.httpaccess.HttpAccess;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 import fr.paris.lutece.util.signrequest.BasicAuthorizationAuthenticator;
 import fr.paris.lutece.util.signrequest.RequestAuthenticator;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -59,7 +61,9 @@ import java.util.stream.Collectors;
 
 public class SavedObjectService
 {
-    private static final String NOT_FOUND = "404";
+    private static final Logger LOGGER = LogManager.getLogger( );
+    private static final RepeatedErrorLog SEARCH_ERRORS = new RepeatedErrorLog( LOGGER );
+    private static final String KEY_SEARCH = "kibana.search";
     private static final String PROPERTY_KIBANA_SERVER_URL = "kibana.url";
     private static final String DEFAULT_KIBANA_URL = "http://localhost:5601";
     private static final String KIBANA_SERVER_URL = AppPropertiesService.getProperty( PROPERTY_KIBANA_SERVER_URL, DEFAULT_KIBANA_URL );
@@ -104,10 +108,21 @@ public class SavedObjectService
         {
             strFieldsJSON = httpAccess.doGet( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_DASHBOARD_OBJECT_API_URL + strIdDashboard,
                     _authenticator, null, headers );
+            KibanaCallLog.answered( "readDashboard" );
             return parseSavedObject( strFieldsJSON );
         }
         catch( HttpAccessException e )
         {
+            if ( KibanaCallLog.isNotFound( e ) )
+            {
+                KibanaCallLog.answered( "readDashboard" );
+                LOGGER.debug( "Kibana does not know the object asked by the operation 'readDashboard'" );
+            }
+            else
+            {
+                KibanaCallLog.failed( "readDashboard", e );
+            }
+
             return null;
         }
     }
@@ -173,10 +188,11 @@ public class SavedObjectService
             obj.put( "attributes", attributes );
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_INDEX_API_URL + strIdIndexPattern, obj.toString( ),
                     _authenticator, null, headers, null );
+            KibanaCallLog.answered( "createIndexPattern" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch / Kibana servers", ex );
+            KibanaCallLog.failed( "createIndexPattern", ex );
         }
     }
 
@@ -195,6 +211,7 @@ public class SavedObjectService
             Map<String, String> headers = new HashMap<>( );
             headers.put( "kbn-xsrf", "true" );
             String strResult = httpAccess.doGet( KIBANA_SERVER_URL + KIBANA_SERVER_SPACE_API_URL + "/" + strSpaceId, _authenticator, null, headers, null );
+            KibanaCallLog.answered( "readSpace" );
             JSONObject jsonResult = new JSONObject( strResult );
             if ( jsonResult.has( "statusCode" ) )
             {
@@ -204,7 +221,15 @@ public class SavedObjectService
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch / Kibana servers", ex );
+            if ( KibanaCallLog.isNotFound( ex ) )
+            {
+                KibanaCallLog.answered( "readSpace" );
+                LOGGER.debug( "Kibana does not know the object asked by the operation 'readSpace'" );
+            }
+            else
+            {
+                KibanaCallLog.failed( "readSpace", ex );
+            }
         }
 
         return false;
@@ -228,10 +253,11 @@ public class SavedObjectService
             obj.put( "id", strSpaceId );
             obj.put( "name", strSpaceId );
             httpAccess.doPostJSON( KIBANA_SERVER_URL + KIBANA_SERVER_SPACE_API_URL, obj.toString( ), _authenticator, null, headers, null );
+            KibanaCallLog.answered( "createSpace" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch / Kibana servers", ex );
+            KibanaCallLog.failed( "createSpace", ex );
         }
     }
 
@@ -271,10 +297,11 @@ public class SavedObjectService
 
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_SECURITY_USER_API_URL + strLogin, strObj, _authenticator,
                     null, headers, null );
+            KibanaCallLog.answered( "createReadOnlyUser" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch / Kibana servers", ex );
+            KibanaCallLog.failed( "createReadOnlyUser", ex );
         }
 
     }
@@ -312,10 +339,11 @@ public class SavedObjectService
             strAttributes = removeUnusedBackSlash( strAttributes );
             httpAccess.doPutJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_INDEX_API_URL + strIdIndexPattern, strAttributes,
                     _authenticator, null, headers, null );
+            KibanaCallLog.answered( "refreshIndexPattern" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch / Kibana servers", ex );
+            KibanaCallLog.failed( "refreshIndexPattern", ex );
         }
     }
 
@@ -454,10 +482,19 @@ public class SavedObjectService
         {
             httpAccess.doDelete( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/saved_objects/" + strType + "/" + strIdObject, _authenticator, null,
                     headers, null );
+            KibanaCallLog.answered( "deleteSavedObject" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            if ( KibanaCallLog.isNotFound( ex ) )
+            {
+                KibanaCallLog.answered( "deleteSavedObject" );
+                LOGGER.debug( "Kibana does not know the object asked by the operation 'deleteSavedObject'" );
+            }
+            else
+            {
+                KibanaCallLog.failed( "deleteSavedObject", ex );
+            }
         }
     }
 
@@ -480,6 +517,7 @@ public class SavedObjectService
             // get current index of elk
             String strFieldsJSON = httpAccess.doGet( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_SERVER_REFRESH_INDEX_PATTERN_NAME
                     + strIdIndexPattern + KIBANA_SERVER_REFRESH_INDEX_PATTERN_PARAMETERS, _authenticator, null, headers );
+            KibanaCallLog.answered( "readIndexPatternFields" );
             // get fields attributes
             JSONObject obj = new JSONObject( strFieldsJSON );
             JSONArray fields = obj.getJSONArray("fields");
@@ -496,7 +534,7 @@ public class SavedObjectService
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            KibanaCallLog.failed( "readIndexPatternFields", ex );
         }
         return fieldList;
     }
@@ -516,6 +554,7 @@ public class SavedObjectService
         try
         {
             String response = elastic.search( strIndexId, bodyJSON.replaceAll( "/\\/", "" ) );
+            SEARCH_ERRORS.end( KEY_SEARCH );
             JSONObject obj = new JSONObject( response );
             JSONObject aggr = obj.getJSONObject("aggregations");
             JSONObject langs = aggr.getJSONObject("langs");
@@ -529,7 +568,8 @@ public class SavedObjectService
         }
         catch( ElasticClientException e )
         {
-            AppLogService.error( "Unable to connect to Elastic server", e );
+            SEARCH_ERRORS.errorWithoutException( KEY_SEARCH, "The search of the values of the dashboards in Elasticsearch failed ("
+                    + RepeatedErrorLog.describe( e ) + ") : their list is empty.", e );
         }
         return parentList;
     }
@@ -553,6 +593,7 @@ public class SavedObjectService
         try
         {
             String response = elastic.search( strIndexId, bodyJSON.replaceAll( "/\\/", "" ) );
+            SEARCH_ERRORS.end( KEY_SEARCH );
             JSONObject obj = new JSONObject( response );
             JSONObject aggr = obj.getJSONObject("aggregations");
             JSONObject langs = aggr.getJSONObject("langs");
@@ -565,7 +606,8 @@ public class SavedObjectService
         }
         catch( ElasticClientException e )
         {
-            AppLogService.error( "Unable to connect to Elastic server", e );
+            SEARCH_ERRORS.errorWithoutException( KEY_SEARCH, "The search of the values of the dashboards in Elasticsearch failed ("
+                    + RepeatedErrorLog.describe( e ) + ") : their list is empty.", e );
         }
         return distinctValuesList;
     }
@@ -619,10 +661,11 @@ public class SavedObjectService
         try
         {
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + apiUrl, strObject, _authenticator, null, headers, null );
+            KibanaCallLog.answered( "post" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            KibanaCallLog.failed( "post", ex );
         }
     }
 
@@ -685,10 +728,11 @@ public class SavedObjectService
         {
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/kibana/dashboards/import?force=true", strBody, _authenticator,
                     null, headers, null );
+            KibanaCallLog.answered( "importSavedObject" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            KibanaCallLog.failed( "importSavedObject", ex );
         }
     }
 
@@ -717,10 +761,11 @@ public class SavedObjectService
         {
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/kibana/dashboards/import?force=true", strObject, _authenticator,
                     null, headers, null );
+            KibanaCallLog.answered( "importSavedObject" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            KibanaCallLog.failed( "importSavedObject", ex );
         }
     }
 
@@ -740,10 +785,11 @@ public class SavedObjectService
         {
             httpAccess.doPostJSON( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + "/api/kibana/dashboards/import?force=true", strObject, _authenticator,
                     null, headers, null );
+            KibanaCallLog.answered( "importSavedObject" );
         }
         catch( HttpAccessException ex )
         {
-            AppLogService.error( "Unable to connect to Kibana server", ex );
+            KibanaCallLog.failed( "importSavedObject", ex );
         }
     }
 }

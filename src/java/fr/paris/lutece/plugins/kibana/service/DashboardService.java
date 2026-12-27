@@ -40,12 +40,13 @@ import fr.paris.lutece.portal.business.rbac.RBACHome;
 import fr.paris.lutece.portal.business.user.AdminUser;
 import fr.paris.lutece.portal.service.admin.AdminUserService;
 import fr.paris.lutece.portal.service.rbac.RBACService;
-import fr.paris.lutece.portal.service.util.AppLogService;
 import fr.paris.lutece.portal.service.util.AppPropertiesService;
 import fr.paris.lutece.util.httpaccess.HttpAccess;
 import fr.paris.lutece.util.httpaccess.HttpAccessException;
 import fr.paris.lutece.util.signrequest.BasicAuthorizationAuthenticator;
 import fr.paris.lutece.util.signrequest.RequestAuthenticator;
+import org.apache.logging.log4j.LogManager;
+import org.apache.logging.log4j.Logger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import java.util.ArrayList;
@@ -59,7 +60,7 @@ import jakarta.servlet.http.HttpServletRequest;
  */
 public class DashboardService
 {
-    private static final String NOT_FOUND = "404";
+    private static final Logger LOGGER = LogManager.getLogger( );
     private static final String PROPERTY_KIBANA_SERVER_URL = "kibana.url";
     private static final String PROPERTY_KIBANA_SERVER_IFRAME_URL = "kibana.url.iframe";
     private static final String DEFAULT_KIBANA_URL = "http://localhost:5601";
@@ -147,18 +148,19 @@ public class DashboardService
         try
         {
             String strJSON = httpAccess.doGet( KIBANA_SERVER_URL + "/s/" + KIBANA_SERVER_SPACE_ID + KIBANA_DASHBOARD_LIST_URL, _authenticator, null, headers );
+            KibanaCallLog.answered( "listDashboards" );
             return getListDashboard( strJSON );
         }
         catch( HttpAccessException ex )
         {
-            if ( ex.getMessage( ).indexOf( NOT_FOUND ) > 0 )
+            String strReason = KibanaCallLog.failed( "listDashboards", ex );
+
+            if ( KibanaCallLog.isNotFound( ex ) )
             {
-                throw new NoKibanaIndexException( ex.getMessage( ) );
+                throw new NoKibanaIndexException( strReason );
             }
-            else
-            {
-                throw new NoElasticSearchServerException( ex.getMessage( ) );
-            }
+
+            throw new NoElasticSearchServerException( strReason );
         }
     }
 
@@ -301,13 +303,10 @@ public class DashboardService
         {
             importDashboards( getKibanaDashboards( ) );
         }
-        catch( NoElasticSearchServerException e )
+        catch( NoElasticSearchServerException | NoKibanaIndexException e )
         {
-            AppLogService.error( "Unable to connect to Elasticsearch server", e );
-        }
-        catch( NoKibanaIndexException e )
-        {
-            AppLogService.error( "Unable to find Kibana index", e );
+            // the failed call is already in the logs
+            LOGGER.debug( "The dashboards of Kibana are not imported" );
         }
     }
 
